@@ -23,7 +23,7 @@ enum ADCCalibMode { MAX, CALIB };
 
 /** ADC types */
 enum class ADCType {
-    INF_ADC,           // ADC with infinite resolution (ADCInfinite)
+    INF_ADC,           // No clipping, rounds to integers (ADCInfinite)
     SYM_RANGE_ADC,     // Symmetric range (around 0) (ADCSigned)
     POS_RANGE_ONLY_ADC // Positive range only (ADCUnsigned)
 };
@@ -53,9 +53,9 @@ class ADC {
     /** Clip input current for given ADC ranges. */
     float clip(float current, float min_curr, float max_curr);
 
-    /** Profile ADC inputs using histograms. */
+    /** Profile ADC inputs (with offset) using histograms. */
     void profile_inputs(const std::vector<float> &in, const int32_t len,
-                        const char *l_name);
+                        float offset, const char *l_name);
 
     /** Get maximum possible current to ADC */
     virtual float maximum_max_current() = 0;
@@ -69,7 +69,7 @@ class ADC {
         hists_; /**< Reference to singleton ADC input histograms */
 };
 
-/** Ideal ADC with infinite resolution (no clipping/quantization). */
+/** Ideal ADC without clipping, rounds to the nearest integer. */
 class ADCInfinite : public ADC {
   public:
     /** Constructor */
@@ -120,9 +120,6 @@ class ADCSigned : public ADCUnsigned {
     virtual ~ADCSigned() = default;
 
   protected:
-    /** Get maximum possible current to ADC */
-    virtual float maximum_max_current() override;
-
     /** Get minimum possible current to ADC */
     virtual float maximum_min_current() override;
 };

@@ -15,19 +15,14 @@ MapperIntV::MapperIntV() :
     vd_p_(CFG.capacity().n, 0),
     tmp_out_int_(CFG.state_columns(), 0),
     tmp_out_fp_(CFG.state_columns(), 0.0),
-    res_fp_(CFG.state_columns(), 0.0),
     vd_slice_(CFG.capacity().n, 0),
     Mapper(PROPERTIES) {
-    // Calculation of the delta factor
-    delta_ = 0.0;
     if (CFG.m_mode == MappingMode::I_UINT_W_OFFS) {
         int curr_w_bit = CFG.W_BIT;
         for (size_t i = 0; i < CFG.SPLIT.size(); ++i) {
             shift_[i] = curr_w_bit - CFG.SPLIT[i];
             curr_w_bit -= CFG.SPLIT[i];
-            delta_ += (1 << shift_[i]) * ((1 << CFG.SPLIT[i]) - 1);
         }
-        delta_ = CFG.HRS / i_mm_ * delta_;
     }
 }
 
@@ -88,7 +83,6 @@ void MapperIntV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
     const std::vector<uint32_t> &split = CFG.SPLIT;
     const uint32_t tmp_size = m_matrix * split.size();
     std::fill(tmp_out_fp_.begin(), tmp_out_fp_.end(), 0.0);
-    std::fill(res_fp_.begin(), res_fp_.end(), 0.0);
 
     // Construct input vector and calculate sum over all inputs
     int64_t inp_sum = 0;
@@ -101,6 +95,14 @@ void MapperIntV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
     for (size_t i_bit = 0; i_bit < CFG.I_BIT; ++i_bit) {
         // Slice input vector
         slice_vd(vd_p_, vd_slice_, n_matrix, i_bit);
+
+        // Remove the HRS current of each active input before the ADC
+        int32_t slice_sum = 0;
+        for (size_t n = 0; n < n_matrix; ++n) {
+            slice_sum += vd_slice_[n];
+        }
+        const float hrs_offset = -slice_sum * CFG.HRS;
+
         if (!CFG.parasitics) {
             for (size_t t_m = 0; t_m < tmp_size; ++t_m) {
                 for (size_t n = 0; n < n_matrix; ++n) {
@@ -115,13 +117,11 @@ void MapperIntV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
         // Addition of the partial results caused by splitted weights
         for (size_t m = 0; m < m_matrix; ++m) {
             for (size_t s = 0; s < split.size(); ++s) {
-                // No rounding is done here, so multiply instead of shift
-                // tmp_out / i_step_size_[s] is a floating-point value
-                res_fp_[m] += adc_->convert(
+                res[m] += static_cast<int32_t>(adc_->convert(
                     tmp_out_fp_[m * split.size() + s],
                     (std::pow(2, shift_[s]) * std::pow(2, i_bit)) /
                         i_step_size_[s],
-                    0.0, l_name);
+                    hrs_offset, l_name));
             }
         }
 
@@ -129,10 +129,9 @@ void MapperIntV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
         std::fill(tmp_out_fp_.begin(), tmp_out_fp_.end(), 0);
     }
 
-    // Rescaling of the results and rounding
+    // Subtract term of compile-time constant
     for (size_t m = 0; m < m_matrix; ++m) {
-        res_fp_[m] -= inp_sum * (delta_ + (1 << (CFG.W_BIT - 1)));
-        res[m] += static_cast<int32_t>(round(res_fp_[m]));
+        res[m] -= inp_sum << (CFG.W_BIT - 1);
     }
 }
 

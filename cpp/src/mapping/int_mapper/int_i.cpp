@@ -124,11 +124,11 @@ void MapperIntI::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
         // Addition of the partial results caused by splitted weights
         for (size_t m = 0; m < m_matrix; ++m) {
             for (size_t s = 0; s < split.size(); ++s) {
-                res[m] += adc_->convert(
+                res[m] += static_cast<int32_t>(adc_->convert(
                     tmp_out_fp_[m * split.size() + s],
                     (std::pow(2, shift_[s]) * std::pow(2, i_bit)) /
                         i_step_size_[s],
-                    0.0, l_name);
+                    0.0, l_name));
             }
         }
 
@@ -157,11 +157,11 @@ void MapperIntI::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
         // Addition of the partial results caused by splitted weights
         for (size_t m = 0; m < m_matrix; ++m) {
             for (size_t s = 0; s < split.size(); ++s) {
-                res[m] += adc_->convert(
+                res[m] += static_cast<int32_t>(adc_->convert(
                     tmp_out_fp_[m * split.size() + s],
                     (std::pow(2, shift_[s]) * std::pow(2, i_bit)) /
                         -i_step_size_[s],
-                    0.0, l_name);
+                    0.0, l_name));
             }
         }
 

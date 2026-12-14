@@ -173,6 +173,13 @@ TEST(INTLibTests, I_UINT_W_OFFS) {
         status = exe_mvm(res2, vec2, mat, m_matrix, n_matrix);
         ASSERT_EQ(status, 0) << "Matrix-vector multiplication failed.";
         ASSERT_THAT(res2, ::testing::ElementsAre(-320, 0, 10));
+
+        // Above 2^24 a float no longer holds every integer
+        const int32_t big = (1 << 24) + 1;
+        int32_t res3[m_matrix] = {big, big, big};
+        status = exe_mvm(res3, vec2, mat, m_matrix, n_matrix);
+        ASSERT_EQ(status, 0) << "Matrix-vector multiplication failed.";
+        ASSERT_THAT(res3, ::testing::ElementsAre(big - 320, big + 0, big + 10));
     }
 }
 

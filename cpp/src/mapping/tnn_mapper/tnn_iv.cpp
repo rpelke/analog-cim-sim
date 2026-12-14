@@ -97,12 +97,6 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
         std::exit(EXIT_FAILURE);
     }
 
-    // Calculate sum over all inputs
-    int64_t inp_sum = 0;
-    for (size_t n = 0; n < n_matrix; ++n) {
-        inp_sum += vec[n];
-    }
-
     for (size_t n = 0; n < n_matrix; ++n) {
         if (vec[n] == +1) {
             vd_p_[n] = 1;
@@ -119,8 +113,15 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
         }
     }
 
-    // Analog correction term
-    float analog_correction = inp_sum * CFG.HRS;
+    // Remove the HRS current of each active input before the ADC
+    int32_t n_inp_p = 0;
+    int32_t n_inp_m = 0;
+    for (size_t n = 0; n < n_matrix; ++n) {
+        n_inp_p += vd_p_[n];
+        n_inp_m += vd_m_[n];
+    }
+    const float hrs_offset_p = -n_inp_p * CFG.HRS;
+    const float hrs_offset_m = -n_inp_m * CFG.HRS;
 
     if (!CFG.parasitics) {
         // LSB weights ia_p_ ; positive input
@@ -130,8 +131,8 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
                 tmp_out_[m] += ia_p_[m][n] * vd_p_[n];
             }
         }
-        adc_->convert(tmp_out_, tmp_out_, m_matrix, 1 / i_mm_,
-                      analog_correction * 0.25, l_name);
+        adc_->convert(tmp_out_, tmp_out_, m_matrix, 1 / i_mm_, hrs_offset_p,
+                      l_name);
         for (size_t m = 0; m < m_matrix; ++m) {
             tmp_out_fp_[m] += tmp_out_[m];
         }
@@ -143,8 +144,8 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
                 tmp_out_[m] += ia_p_[m][n] * vd_m_[n];
             }
         }
-        adc_->convert(tmp_out_, tmp_out_, m_matrix, 1 / i_mm_,
-                      -analog_correction * 0.25, l_name);
+        adc_->convert(tmp_out_, tmp_out_, m_matrix, 1 / i_mm_, hrs_offset_m,
+                      l_name);
         for (size_t m = 0; m < m_matrix; ++m) {
             tmp_out_fp_[m] -= tmp_out_[m];
         }
@@ -156,8 +157,8 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
                 tmp_out_[m] += ia_m_[m][n] * vd_p_[n];
             }
         }
-        adc_->convert(tmp_out_, tmp_out_, m_matrix, 2 / i_mm_,
-                      -analog_correction * 0.125, l_name);
+        adc_->convert(tmp_out_, tmp_out_, m_matrix, 2 / i_mm_, hrs_offset_p,
+                      l_name);
         for (size_t m = 0; m < m_matrix; ++m) {
             tmp_out_fp_[m] -= tmp_out_[m];
         }
@@ -169,8 +170,8 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
                 tmp_out_[m] += ia_m_[m][n] * vd_m_[n];
             }
         }
-        adc_->convert(tmp_out_, tmp_out_, m_matrix, 2 / i_mm_,
-                      analog_correction * 0.125, l_name);
+        adc_->convert(tmp_out_, tmp_out_, m_matrix, 2 / i_mm_, hrs_offset_m,
+                      l_name);
         for (size_t m = 0; m < m_matrix; ++m) {
             tmp_out_fp_[m] += tmp_out_[m];
         }
@@ -183,9 +184,9 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
             tmp_out_msb_[m] = tmp_out_[2 * m + 1];
         }
         adc_->convert(tmp_out_lsb_, tmp_out_lsb_, m_matrix, 1 / i_mm_,
-                      analog_correction * 0.25, l_name);
+                      hrs_offset_p, l_name);
         adc_->convert(tmp_out_msb_, tmp_out_msb_, m_matrix, 2 / i_mm_,
-                      -analog_correction * 0.125, l_name);
+                      hrs_offset_p, l_name);
         for (size_t m = 0; m < m_matrix; m++) {
             tmp_out_fp_[m] += tmp_out_lsb_[m];
             tmp_out_fp_[m] -= tmp_out_msb_[m];
@@ -198,9 +199,9 @@ void MapperTnnIV::a_mvm(int32_t *res, const int32_t *vec, const int32_t *mat,
             tmp_out_msb_[m] = tmp_out_[2 * m + 1];
         }
         adc_->convert(tmp_out_lsb_, tmp_out_lsb_, m_matrix, 1 / i_mm_,
-                      -analog_correction * 0.25, l_name);
+                      hrs_offset_m, l_name);
         adc_->convert(tmp_out_msb_, tmp_out_msb_, m_matrix, 2 / i_mm_,
-                      analog_correction * 0.125, l_name);
+                      hrs_offset_m, l_name);
         for (size_t m = 0; m < m_matrix; m++) {
             tmp_out_fp_[m] -= tmp_out_lsb_[m];
             tmp_out_fp_[m] += tmp_out_msb_[m];

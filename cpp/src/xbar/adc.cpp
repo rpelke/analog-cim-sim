@@ -33,7 +33,7 @@ void ADC::convert(const std::vector<float> &in, std::vector<float> &out,
     }
 
     if (CFG.adc_profile) {
-        profile_inputs(in, len, l_name);
+        profile_inputs(in, len, offset, l_name);
     }
 
     // Resize output vector
@@ -73,7 +73,7 @@ float ADC::clip(float current, float min_curr, float max_curr) {
 }
 
 void ADC::profile_inputs(const std::vector<float> &in, const int32_t len,
-                         const char *l_name) {
+                         float offset, const char *l_name) {
     // Check if a histogram already exists for the given layer, otherwise
     // create one.
     if (!hists_.get().has_histogram(l_name)) {
@@ -85,22 +85,27 @@ void ADC::profile_inputs(const std::vector<float> &in, const int32_t len,
     // Update values in layer histogram
     std::reference_wrapper<BinnedHistogram> l_hist(
         hists_.get().get_histogram(l_name).value());
-    l_hist.get().update(std::vector<float>(in.begin(), in.begin() + len));
+    std::vector<float> currents(len);
+    std::transform(std::execution::unseq, in.begin(), in.begin() + len,
+                   currents.begin(),
+                   [offset](float current) { return current + offset; });
+    l_hist.get().update(currents);
 }
 
 ADCInfinite::ADCInfinite() : ADC() {}
 
 float ADCInfinite::convert(const float current, float scale, float offset,
                            const char *l_name) {
-    return (current + offset) * scale;
+    return std::round((current + offset) * scale);
 }
 
+// Finite range for the ADC profile histogram, the ADC itself does not clip
 float ADCInfinite::maximum_max_current() {
-    return std::numeric_limits<float>::max();
+    return static_cast<float>(CFG.capacity().n) * CFG.LRS;
 }
 
 float ADCInfinite::maximum_min_current() {
-    return std::numeric_limits<float>::lowest();
+    return -static_cast<float>(CFG.capacity().n) * CFG.LRS;
 }
 
 ADCUnsigned::ADCUnsigned() : ADC() {}
@@ -136,7 +141,7 @@ float ADCUnsigned::convert(const float current, float scale, float offset,
 }
 
 float ADCUnsigned::maximum_max_current() {
-    return static_cast<float>(CFG.capacity().n) * CFG.LRS;
+    return static_cast<float>(CFG.capacity().n) * (CFG.LRS - CFG.HRS);
 }
 
 float ADCUnsigned::maximum_min_current() { return 0.0; }
@@ -144,10 +149,6 @@ float ADCUnsigned::maximum_min_current() { return 0.0; }
 ADCSigned::ADCSigned() : ADCUnsigned() {
     // Reduce number of steps for signed zero.
     steps_ -= 1;
-}
-
-float ADCSigned::maximum_max_current() {
-    return static_cast<float>(CFG.capacity().n) * (CFG.LRS - CFG.HRS);
 }
 
 float ADCSigned::maximum_min_current() {

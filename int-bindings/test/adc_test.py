@@ -217,7 +217,7 @@ class TestADC(unittest.TestCase):
         cfg["m_mode"] = "I_UINT_W_OFFS"
         cfg["I_BIT"] = 1
 
-        adc_range = cfg["N"] * cfg["LRS"]
+        adc_range = cfg["N"] * (cfg["LRS"] - cfg["HRS"])
 
         resolution = [3, 4, 5, 6, 7, 8]
 

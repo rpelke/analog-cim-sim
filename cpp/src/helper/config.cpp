@@ -139,17 +139,16 @@ bool Config::apply_config() {
                     std::cerr << "Unknown ADC calibration mode." << std::endl;
                     std::exit(EXIT_FAILURE);
                 }
-                adc_profile =
-                    getConfigValue<bool>(cfg_data_, "adc_profile", false);
-                if (adc_profile) {
-                    adc_profile_bin_size = getConfigValue<int>(
-                        cfg_data_, "adc_profile_bin_size", 10);
-                    if (adc_profile_bin_size <= 0) {
-                        std::cerr
-                            << "ADC profile bin size must be greater than 0."
-                            << std::endl;
-                        std::exit(EXIT_FAILURE);
-                    }
+            }
+
+            adc_profile = getConfigValue<bool>(cfg_data_, "adc_profile", false);
+            if (adc_profile) {
+                adc_profile_bin_size =
+                    getConfigValue<int>(cfg_data_, "adc_profile_bin_size", 10);
+                if (adc_profile_bin_size <= 0) {
+                    std::cerr << "ADC profile bin size must be greater than 0."
+                              << std::endl;
+                    std::exit(EXIT_FAILURE);
                 }
             }
 
